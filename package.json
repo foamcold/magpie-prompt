@@ -1,0 +1,71 @@
+{
+  "name": "magpie-prompt",
+  "version": "0.1.0",
+  "description": "Enhanced prompt orchestration & regex rewriting gateway middleware for magpie: filter by provider ID, model, or agent; inject, append, prepend, or replace system prompts; arrange arbitrary system/user/assistant/original blocks in Advanced Mode; and apply regex find-and-replace across outgoing requests, incoming responses, custom prompts, original messages, or specific entries.",
+  "type": "module",
+  "files": [
+    "magpie-prompt.middleware.js",
+    "page/*.html",
+    "page/*.css",
+    "page/*.js",
+    "page/*.svg",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
+  "keywords": [
+    "magpie",
+    "magpie-middleware",
+    "system-prompt",
+    "prompt-orchestration",
+    "regex",
+    "llm-gateway"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/foamcold/magpie-prompt.git"
+  },
+  "homepage": "https://github.com/foamcold/magpie-prompt#readme",
+  "bugs": {
+    "url": "https://github.com/foamcold/magpie-prompt/issues"
+  },
+  "magpie": {
+    "name": "Prompt Studio",
+    "middleware": "./magpie-prompt.middleware.js",
+    "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IlByb21wdCBTdHVkaW8iPgogIDxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE1IiBmaWxsPSIjMTgyMjJjIi8+CiAgPHJlY3QgeD0iMTQiIHk9IjE0IiB3aWR0aD0iMzYiIGhlaWdodD0iOSINCiAgICAgICAgcng9IjQuNSIgZmlsbD0iIzM4YmRmOCIvPgogIDxyZWN0IHg9IjE0IiB5PSIyNy41IiB3aWR0aD0iMjYiIGhlaWdodD0iOSINCiAgICAgICAgcng9IjQuNSIgZmlsbD0iIzM0ZDM5OSIvPgogIDxyZWN0IHg9IjI0IiB5PSI0MSIgd2lkdGg9IjI2IiBoZWlnaHQ9IjkiDQogICAgICAgIHJ4PSI0LjUiIGZpbGw9IiNmYmJmMjQiLz4KPC9zdmc+Cg==",
+    "page": {
+      "title": "Prompt Studio",
+      "titles": {
+        "zh": "提示词编排",
+        "zh-TW": "提示詞編排"
+      },
+      "file": "page/index.html",
+      "icon": "page/icon.svg"
+    },
+    "permissions": [
+      "providers:list"
+    ],
+    "actions": [
+      {
+        "id": "configure-provider",
+        "menu": "provider",
+        "title": "Configure prompts",
+        "titles": {
+          "zh": "配置提示词",
+          "zh-TW": "配置提示詞"
+        }
+      }
+    ],
+    "options": {
+      "system_prompt": "Reply in the language the user writes in.",
+      "override": true,
+      "position": "append",
+      "providers": [],
+      "models": [],
+      "agents": [],
+      "advanced": false
+    }
+  }
+}

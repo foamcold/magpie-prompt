@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prompt Studio</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="topbar-main">
+        <div class="brand-row">
+          <span class="brand-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3.5" width="18" height="4.5" rx="1.5"/>
+              <rect x="3" y="10" width="13" height="4.5" rx="1.5"/>
+              <rect x="8" y="16.5" width="13" height="4.5" rx="1.5"/>
+            </svg>
+          </span>
+          <div>
+            <h1 data-i18n="Prompt Studio">Prompt Studio</h1>
+            <p class="subtitle" id="summaryLine"></p>
+          </div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="mode-pill" id="envBadge" hidden></span>
+        <button type="button" class="btn-ghost btn-sm" id="previewToggleBtn" data-i18n="Show preview">Show preview</button>
+      </div>
+    </header>
+
+    <!-- Rules Tabs Bar -->
+    <section class="rules-bar" aria-label="Rules">
+      <div class="rules-tabs" id="rulesTabs" role="tablist"></div>
+      <button type="button" class="btn-outline btn-sm" id="addRuleBtn">
+        <span aria-hidden="true">+</span>
+        <span data-i18n="Add rule">Add rule</span>
+      </button>
+    </section>
+
+    <!-- Active Rule Editor -->
+    <div id="editorRoot" class="editor-stack">
+      <!-- Rule Meta Card -->
+      <section class="card rule-meta-card">
+        <div class="rule-meta-row">
+          <label class="field-inline name-field">
+            <span class="field-label" data-i18n="Rule name">Rule name</span>
+            <input type="text" id="ruleNameInput" autocomplete="off" maxlength="60">
+          </label>
+          <div class="rule-meta-controls">
+            <label class="switch-label">
+              <input type="checkbox" id="ruleEnabledToggle" class="switch-input">
+              <span class="switch-text" data-i18n="Enabled">Enabled</span>
+            </label>
+            <button type="button" class="btn-ghost btn-sm" id="dupRuleBtn" data-i18n="Duplicate">Duplicate</button>
+            <button type="button" class="btn-ghost btn-sm btn-danger-text" id="delRuleBtn" data-i18n="Delete">Delete</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 1: Targeting Scope -->
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2 data-i18n="Targeting Scope">Targeting Scope</h2>
+            <p class="hint" data-i18n="All conditions are optional. When none are set, the rule applies to all requests by default. Multiple filled conditions must all match (AND).">All conditions are optional. When none are set, the rule applies to all requests by default.</p>
+          </div>
+        </div>
+
+        <div class="scope-grid">
+          <!-- Provider IDs -->
+          <div class="scope-box scope-full">
+            <label class="field-label" for="providerInput" data-i18n="Provider IDs (optional)">Provider IDs (optional)</label>
+            <div class="tag-input-row">
+              <input type="text" id="providerInput" autocomplete="off"
+                data-i18n-placeholder="Add provider ID (supports * wildcard) and press Enter…"
+                placeholder="Add provider ID (supports * wildcard) and press Enter…">
+              <button type="button" class="btn-outline btn-sm" id="addProviderBtn" data-i18n="Add">Add</button>
+            </div>
+            <div class="tag-list" id="providerTags"></div>
+            <div class="quick-pick-wrap" id="knownProvidersWrap" hidden>
+              <span class="quick-pick-label" data-i18n="Configured in magpie:">Configured in magpie:</span>
+              <div class="quick-pick-list" id="knownProvidersList"></div>
+            </div>
+            <p class="field-note" data-i18n="Leave empty to match all providers. Supports * wildcard.">Leave empty to match all providers. Supports * wildcard.</p>
+          </div>
+
+          <!-- Models -->
+          <div class="scope-box">
+            <label class="field-label" for="modelInput" data-i18n="Models (optional)">Models (optional)</label>
+            <div class="tag-input-row">
+              <input type="text" id="modelInput" autocomplete="off"
+                data-i18n-placeholder="Add model prefix (e.g. gemini-2.5, google/gemini) and press Enter…"
+                placeholder="Add model prefix (e.g. gemini-2.5, google/gemini) and press Enter…">
+              <button type="button" class="btn-outline btn-sm" id="addModelBtn" data-i18n="Add">Add</button>
+            </div>
+            <div class="tag-list" id="modelTags"></div>
+          </div>
+
+          <!-- Agents -->
+          <div class="scope-box">
+            <label class="field-label" for="agentInput" data-i18n="Agents (optional)">Agents (optional)</label>
+            <div class="tag-input-row">
+              <input type="text" id="agentInput" autocomplete="off"
+                data-i18n-placeholder="Add agent ID (e.g. claude, codex, pi, opencode) and press Enter…"
+                placeholder="Add agent ID (e.g. claude, codex, pi, opencode) and press Enter…">
+              <button type="button" class="btn-outline btn-sm" id="addAgentBtn" data-i18n="Add">Add</button>
+            </div>
+            <div class="tag-list" id="agentTags"></div>
+            <div class="quick-pick-wrap">
+              <span class="quick-pick-label" data-i18n="Quick pick:">Quick pick:</span>
+              <div class="quick-pick-list" id="quickAgentsList"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 2: Prompt Configuration -->
+      <section class="card">
+        <div class="card-head prompt-head">
+          <div>
+            <h2 data-i18n="Prompt Configuration">Prompt Configuration</h2>
+            <p class="hint" id="modeHint"></p>
+          </div>
+          <label class="advanced-toggle-box">
+            <div class="advanced-toggle-copy">
+              <strong data-i18n="Advanced Orchestration">Advanced Orchestration</strong>
+              <span data-i18n="Freely arrange system, user, assistant prompts and original message markers">Freely arrange system, user, assistant prompts and original message markers</span>
+            </div>
+            <input type="checkbox" id="advancedToggle" class="switch-input switch-lg">
+          </label>
+        </div>
+
+        <!-- Simple Mode Pane -->
+        <div id="simplePane" class="mode-pane">
+          <div class="field-group">
+            <label class="field-label" for="simplePromptInput" data-i18n="System prompt">System prompt</label>
+            <textarea id="simplePromptInput" rows="5"
+              data-i18n-placeholder="Enter your system prompt…"
+              placeholder="Enter your system prompt…"></textarea>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="simpleStrategySelect" data-i18n="When request already has a system prompt">When request already has a system prompt</label>
+            <select id="simpleStrategySelect">
+              <option value="append" data-i18n="Append after original (keeps prompt cache)">Append after original (keeps prompt cache)</option>
+              <option value="prepend" data-i18n="Prepend before original (New API style)">Prepend before original (New API style)</option>
+              <option value="keep" data-i18n="Keep original only (do not override)">Keep original only (do not override)</option>
+              <option value="replace" data-i18n="Replace original system prompt completely (not recommended)">Replace original system prompt completely (not recommended)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Advanced Orchestration Pane -->
+        <div id="advancedPane" class="mode-pane" hidden>
+          <div class="seq-toolbar">
+            <div class="seq-add-group">
+              <button type="button" class="btn-role btn-role-system" id="addSysBlockBtn" data-i18n="+ System">+ System</button>
+              <button type="button" class="btn-role btn-role-user" id="addUserBlockBtn" data-i18n="+ User">+ User</button>
+              <button type="button" class="btn-role btn-role-assistant" id="addAssistantBlockBtn" data-i18n="+ Assistant">+ Assistant</button>
+            </div>
+            <div class="seq-preset-group">
+              <span class="quick-pick-label" data-i18n="Presets:">Presets:</span>
+              <button type="button" class="btn-ghost btn-xs" id="presetAckBtn" data-i18n="Few-shot / Ack before original">Few-shot / Ack before original</button>
+              <button type="button" class="btn-ghost btn-xs" id="presetPrefillBtn" data-i18n="Prefill assistant after original">Prefill assistant after original</button>
+            </div>
+          </div>
+
+          <p class="field-note seq-hint" data-i18n="Drag cards or use up/down arrows to reorder. Place user/assistant prompts before the Original Messages marker to insert them between system prompt and user input, or after it to append/prefill.">Drag cards or use up/down arrows to reorder.</p>
+
+          <div id="blockList" class="block-list" role="list"></div>
+
+          <p class="field-note protocol-note" data-i18n="Anthropic & Gemini note: all enabled System blocks are combined into the top-level system field in their relative order; Chat & Responses keep mid-conversation System blocks in place.">Protocol note.</p>
+        </div>
+      </section>
+
+      <!-- Section 3: Regex Replacements -->
+      <section class="card" id="regexSection">
+        <div class="card-head regex-head">
+          <div>
+            <div class="card-title-row">
+              <h2 data-i18n="Regex Replacements">Regex Replacements</h2>
+              <span class="count-pill" id="regexCountBadge" hidden></span>
+            </div>
+            <p class="hint" data-i18n="Find and replace text with regular expressions before sending upstream or when returning to the client. Scope can target custom prompts, original messages, all text, or specific entries.">Find and replace text with regular expressions.</p>
+          </div>
+          <button type="button" class="btn-outline btn-sm" id="addRegexBtn">
+            <span aria-hidden="true">+</span>
+            <span data-i18n="Add regex">Add regex</span>
+          </button>
+        </div>
+
+        <div id="regexEmptyState" class="empty-state" data-i18n="No regex rules yet. Click &quot;+ Add regex&quot; to rewrite outgoing requests or incoming responses.">No regex rules yet.</div>
+        <div id="regexList" class="regex-list" role="list"></div>
+        <p class="field-note regex-stream-note" id="regexStreamNote" hidden data-i18n="Response streaming note: non-streaming replies apply regex to the full response; streaming replies (SSE) apply regex per chunk in real time.">Response streaming note.</p>
+      </section>
+
+      <!-- Section 4: Live Preview & Raw JSON -->
+      <section class="card preview-card" id="previewSection" hidden>
+        <div class="card-head preview-head">
+          <h2 data-i18n="Live Preview & Raw JSON">Live Preview & Raw JSON</h2>
+          <div class="segmented" role="tablist">
+            <button type="button" class="seg-btn active" id="tabPreviewBtn" data-i18n="Protocol preview">Protocol preview</button>
+            <button type="button" class="seg-btn" id="tabRawBtn" data-i18n="Raw options JSON">Raw options JSON</button>
+          </div>
+        </div>
+
+        <div id="previewTabPane">
+          <div class="preview-controls">
+            <div class="preview-toolbar">
+              <div class="segmented" id="protoSegmented">
+                <button type="button" class="seg-btn active" data-proto="chat">Chat</button>
+                <button type="button" class="seg-btn" data-proto="anthropic">Anthropic</button>
+                <button type="button" class="seg-btn" data-proto="responses">Responses</button>
+                <button type="button" class="seg-btn" data-proto="gemini">Gemini</button>
+              </div>
+              <div class="segmented" id="previewDirSegmented">
+                <button type="button" class="seg-btn active" data-dir="request" data-i18n="Preview request">Preview request</button>
+                <button type="button" class="seg-btn" data-dir="response" data-i18n="Preview response">Preview response</button>
+              </div>
+            </div>
+            <div class="preview-samples" id="previewRequestSamples">
+              <label class="sample-field">
+                <span data-i18n="Sample original system prompt">Sample original system prompt</span>
+                <input type="text" id="sampleSysInput" value="You are a helpful coding agent.">
+              </label>
+              <label class="sample-field">
+                <span data-i18n="Sample original user message">Sample original user message</span>
+                <input type="text" id="sampleUserInput" value="Help me refactor this function.">
+              </label>
+            </div>
+            <div class="preview-samples" id="previewResponseSamples" hidden>
+              <label class="sample-field">
+                <span data-i18n="Sample model response">Sample model response</span>
+                <input type="text" id="sampleReplyInput" value="Sure! Here is the refactored function.">
+              </label>
+              <label class="sample-field">
+                <span data-i18n="Sample thinking content (optional)">Sample thinking content (optional)</span>
+                <input type="text" id="sampleThinkingInput" value="Let me analyze the code structure first.">
+              </label>
+            </div>
+          </div>
+          <p class="field-note" id="previewStatusNote"></p>
+          <pre class="code-box" id="previewOutput"></pre>
+        </div>
+
+        <div id="rawTabPane" hidden>
+          <textarea id="rawJsonTextarea" class="code-textarea" rows="12" spellcheck="false"></textarea>
+          <div class="raw-actions">
+            <span class="field-note error-text" id="rawJsonError"></span>
+            <div class="raw-btns">
+              <button type="button" class="btn-outline btn-sm" id="copyJsonBtn" data-i18n="Copy JSON">Copy JSON</button>
+              <button type="button" class="btn-primary btn-sm" id="applyJsonBtn" data-i18n="Apply JSON">Apply JSON</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Sticky Save Footer -->
+    <footer class="save-bar">
+      <p id="statusMessage" class="status-text" role="status" aria-live="polite">Reading settings…</p>
+      <div class="save-actions">
+        <button type="button" class="btn-ghost" id="discardBtn" disabled data-i18n="Discard changes">Discard changes</button>
+        <button type="button" class="btn-primary" id="saveBtn" disabled data-i18n="Save changes">Save changes</button>
+      </div>
+    </footer>
+  </main>
+
+  <script src="_magpie/bridge.js"></script>
+  <script src="i18n.js"></script>
+  <script src="preview.js"></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
