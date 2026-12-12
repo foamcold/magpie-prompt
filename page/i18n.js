@@ -3,7 +3,7 @@
   "use strict"
 
   var ZH = {
-    "Prompt Studio": "提示词编排",
+    "Prompt Studio": "提示词工作室",
     "Rules": "规则列表",
     "Add rule": "新建规则",
     "Duplicate": "复制",
@@ -167,7 +167,7 @@
     if (theme.lang) lang = normalizeLang(theme.lang)
     if (typeof document !== "undefined" && document.documentElement) {
       document.documentElement.lang = lang === "zh" ? "zh-CN" : "en"
-      document.title = lang === "zh" ? "提示词编排 · Prompt Studio" : "Prompt Studio"
+      document.title = lang === "zh" ? "提示词工作室 · Prompt Studio" : "Prompt Studio"
     }
     for (var i = 0; i < listeners.length; i++) {
       try { listeners[i](lang) } catch (_) {}

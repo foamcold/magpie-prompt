@@ -1,14 +1,14 @@
-# magpie-prompt (提示词编排 / Prompt Studio)
+# magpie-prompt (提示词工作室 / Prompt Studio)
 
 [English](README.md) | **简体中文**
 
-基于 [magpie](https://usemagpie.ai) 官方社区插件 `@magpie-community/middleware-system-prompt` 增强打造的网关提示词编排与双向正则替换中间件，内置中英双语可视化设置页面，零外部依赖，完整支持 `Anthropic`、`OpenAI Chat`、`OpenAI Responses`、`Google Gemini` 四大协议。
+基于 [magpie](https://usemagpie.ai) 官方社区插件 `@magpie-community/middleware-system-prompt` 增强打造的提示词工作室（Prompt Studio）网关中间件，支持多角色消息编排与双向正则替换，内置中英双语可视化设置页面，零外部依赖，完整支持 `Anthropic`、`OpenAI Chat`、`OpenAI Responses`、`Google Gemini` 四大协议。
 
 ## 界面预览
 
 ### 中文界面
 
-![提示词编排 — 中文界面](docs/preview-zh.png)
+![提示词工作室 — 中文界面](docs/preview-zh.png)
 
 ### 英文界面 (Prompt Studio)
 
@@ -55,7 +55,7 @@
 
 ## 安装方式
 
-在 Magpie 的 **插件 › 发现** 中直接搜索 `magpie-prompt`、`Prompt Studio`、`提示词编排` 或 `提示词工作室` 一键安装，或通过命令行安装：
+在 Magpie 的 **插件 › 发现** 中直接搜索 `magpie-prompt`、`Prompt Studio` 或 `提示词工作室` 一键安装，或通过命令行安装：
 
 ```bash
 # 从 GitHub 仓库安装
@@ -66,7 +66,7 @@ magpie plugin add /path/to/magpie-prompt
 ```
 
 安装并启用后：
-- 在 Magpie 侧边栏 **Plugins › 提示词编排 (Prompt Studio)** 打开可视化配置页面；
+- 在 Magpie 侧边栏 **Plugins › 提示词工作室 (Prompt Studio)** 打开可视化配置页面；
 - 或通过 CLI 直接配置 JSON：
 
 ```bash

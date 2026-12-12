@@ -10,7 +10,7 @@ An enhanced prompt orchestration and bidirectional regex rewriting gateway middl
 
 ![Prompt Studio — English UI](docs/preview-en.png)
 
-### Chinese UI (提示词编排)
+### Chinese UI (提示词工作室)
 
 ![Prompt Studio — Chinese UI](docs/preview-zh.png)
 
