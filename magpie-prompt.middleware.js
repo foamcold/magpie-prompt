@@ -1,20 +1,23 @@
 // Enhanced prompt orchestration & regex rewriting middleware for magpie gateway.
-// Built on top of @magpie-community/middleware-system-prompt with:
-//   1. Optional Provider ID, model prefix, and agent filtering (`providers`, `models`, `agents`)
-//   2. Simple mode supporting append, prepend, replace, or keep-original-only strategies
-//   3. Advanced prompt orchestration (`advanced: true` + `blocks` supporting arbitrary
+// Preset-based Architecture:
+//   1. Master plugin switch (`enabled: true | false`) + single active preset (`active_preset` + `presets: [...]`)
+//   2. Global or Custom targeting scope (`scope_mode: "global" | "custom"` with optional `providers`, `models`, `agents`)
+//   3. Simple mode supporting append, prepend, replace, or keep-original-only strategies
+//   4. Advanced prompt orchestration (`advanced: true` + `blocks` supporting arbitrary
 //      arrangement of system, user, assistant, original_system, and original blocks
 //      across Anthropic, OpenAI Chat, OpenAI Responses, and Google Gemini protocols)
-//   4. Flexible regex find & replace (`regexes`) with direction control (request -> upstream,
+//   5. Flexible regex find & replace (`regexes`) with direction control (request -> upstream,
 //      response -> client, or both) and granular scope control (custom, original, all, or
 //      specific targeted entries including individual blocks, original system/user/assistant,
 //      response text, and response thinking)
-//   5. Optional multi-rule configuration (`rules: [...]`) while staying 100% backwards
-//      compatible with flat single-rule options from official system-prompt.
+//   6. Full backwards compatibility with flat single-rule options and legacy `rules: [...]` configs,
+//      plus WeakMap-cached rule & RegExp compilation for minimal gateway overhead.
+
+const OPTIONS_CACHE = typeof WeakMap === "function" ? new WeakMap() : null
 
 export function onRequest(body, ctx) {
   if (!isPlainObject(body)) return
-  const rules = normalizeRules(ctx && ctx.options)
+  const rules = getNormalizedRules(ctx && ctx.options)
   if (!rules.length) return
 
   const state = ctx && ctx.state && typeof ctx.state === "object" ? ctx.state : null
@@ -29,17 +32,17 @@ export function onRequest(body, ctx) {
 
   for (let i = 0; i < rules.length; i++) {
     const rule = rules[i]
-    if (!hasRequestEffect(rule)) continue
+    if (!rule.hasRequestEffect) continue
     if (!matchesAgents(rule.agents, ctx)) continue
 
     // Rules scoped by provider ID can only be evaluated once magpie picks an
     // upstream candidate in onProvider. Defer this rule and any rules ordered
-    // after it so multi-rule ordering remains strictly deterministic.
-    if (needsProvider(rule)) break
+    // after it so rule ordering remains strictly deterministic.
+    if (rule.needsProvider) break
 
     if (rule.models.length > 0) {
       const reqModel = String(current.model ?? (ctx && ctx.model) ?? "")
-      if (!matchesModels(reqModel, rule.models)) {
+      if (!matchesModels(reqModel, rule.modelMatchers)) {
         // Might be a routing group ("group/..."); leave unapplied so onProvider
         // can evaluate the concrete routed model on each candidate try.
         continue
@@ -59,7 +62,7 @@ export function onRequest(body, ctx) {
 
 export function onProvider(body, ctx) {
   if (!isPlainObject(body)) return
-  const rules = normalizeRules(ctx && ctx.options)
+  const rules = getNormalizedRules(ctx && ctx.options)
   if (!rules.length) return
 
   const state = ctx && ctx.state && typeof ctx.state === "object" ? ctx.state : null
@@ -75,13 +78,13 @@ export function onProvider(body, ctx) {
 
   for (let i = 0; i < rules.length; i++) {
     const rule = rules[i]
-    if (!hasRequestEffect(rule)) continue
+    if (!rule.hasRequestEffect) continue
     if (applied[rule.index]) continue
     if (!matchesAgents(rule.agents, ctx)) continue
-    if (!matchesProviders(rule.providers, provider)) continue
+    if (!matchesProviders(rule.providerMatchers, provider)) continue
 
     if (rule.models.length > 0) {
-      if (!matchesRuleModel(rule.models, provider, String(current.model ?? (ctx && ctx.model) ?? ""))) {
+      if (!matchesRuleModel(rule.modelMatchers, provider, String(current.model ?? (ctx && ctx.model) ?? ""))) {
         continue
       }
     }
@@ -134,15 +137,64 @@ function stringList(raw) {
   return out
 }
 
+function getNormalizedRules(options) {
+  if (!isPlainObject(options) || options.enabled === false) return []
+  if (OPTIONS_CACHE) {
+    const cached = OPTIONS_CACHE.get(options)
+    if (cached) return cached
+  }
+  const rules = normalizeRules(options)
+  if (OPTIONS_CACHE) OPTIONS_CACHE.set(options, rules)
+  return rules
+}
+
+function normalizeScopeMode(rawMode) {
+  if (typeof rawMode !== "string") return ""
+  const s = rawMode.trim().toLowerCase()
+  if (s === "global" || s === "all") return "global"
+  if (s === "custom" || s === "filtered") return "custom"
+  return ""
+}
+
+function resolveActivePreset(options) {
+  const list = options.presets
+  if (!Array.isArray(list) || !list.length) return null
+  const activeId = typeof options.active_preset === "string"
+    ? options.active_preset.trim()
+    : (typeof options.activePreset === "string" ? options.activePreset.trim() : "")
+  if (activeId) {
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i]
+      if (isPlainObject(p) && typeof p.id === "string" && p.id.trim() === activeId) {
+        return p
+      }
+    }
+  }
+  for (let i = 0; i < list.length; i++) {
+    if (isPlainObject(list[i])) return list[i]
+  }
+  return null
+}
+
 function normalizeRules(options) {
-  if (!isPlainObject(options)) return []
+  if (!isPlainObject(options) || options.enabled === false) return []
+
+  // Preset schema: single active preset controlled by master switch
+  if (Array.isArray(options.presets)) {
+    const active = resolveActivePreset(options)
+    if (!active) return []
+    const rule = normalizeRule(active, 0)
+    return rule.hasEffect ? [rule] : []
+  }
+
+  // Legacy multi-rule or flat official system-prompt schema
   const source = Array.isArray(options.rules) ? options.rules : [options]
   const out = []
   for (let i = 0; i < source.length; i++) {
     const raw = source[i]
     if (!isPlainObject(raw) || raw.enabled === false) continue
     const rule = normalizeRule(raw, i)
-    if (hasEffect(rule)) out.push(rule)
+    if (rule.hasEffect) out.push(rule)
   }
   return out
 }
@@ -153,10 +205,26 @@ function normalizePosition(pos) {
   return "append"
 }
 
+function compileWildcardMatchers(list) {
+  const out = []
+  for (let i = 0; i < list.length; i++) {
+    const p = list[i]
+    if (!p) continue
+    if (p.indexOf("*") >= 0) {
+      out.push({ raw: p, lower: p.toLowerCase(), re: wildcardToRegExp(p) })
+    } else {
+      out.push({ raw: p, lower: p.toLowerCase(), re: null })
+    }
+  }
+  return out
+}
+
 function normalizeRule(r, index) {
-  const providers = stringList(r.providers !== undefined ? r.providers : r.provider)
-  const models = stringList(r.models !== undefined ? r.models : r.model).map((m) => m.toLowerCase())
-  const agents = stringList(r.agents !== undefined ? r.agents : r.agent).map((a) => a.toLowerCase())
+  const scopeMode = normalizeScopeMode(r.scope_mode !== undefined ? r.scope_mode : r.scopeMode)
+  const isGlobal = scopeMode === "global"
+  const providers = isGlobal ? [] : stringList(r.providers !== undefined ? r.providers : r.provider)
+  const models = isGlobal ? [] : stringList(r.models !== undefined ? r.models : r.model).map((m) => m.toLowerCase())
+  const agents = isGlobal ? [] : stringList(r.agents !== undefined ? r.agents : r.agent).map((a) => a.toLowerCase())
   const systemPrompt =
     typeof r.system_prompt === "string" ? r.system_prompt
       : typeof r.systemPrompt === "string" ? r.systemPrompt
@@ -168,11 +236,21 @@ function normalizeRule(r, index) {
   const blocks = Array.isArray(r.blocks) ? normalizeBlocks(r.blocks) : []
   const rawRegexes = Array.isArray(r.regexes) ? r.regexes : (Array.isArray(r.regex_rules) ? r.regex_rules : [])
   const regexes = normalizeRegexes(rawRegexes)
+  const requestRegexes = []
+  const responseRegexes = []
+  for (let i = 0; i < regexes.length; i++) {
+    const rx = regexes[i]
+    if (rx.direction === "request" || rx.direction === "both") requestRegexes.push(rx)
+    if (rx.direction === "response" || rx.direction === "both") responseRegexes.push(rx)
+  }
 
-  return {
+  const rule = {
     index,
+    scopeMode: isGlobal ? "global" : "custom",
     providers,
+    providerMatchers: compileWildcardMatchers(providers),
     models,
+    modelMatchers: compileWildcardMatchers(models),
     agents,
     advanced,
     systemPrompt,
@@ -181,7 +259,18 @@ function normalizeRule(r, index) {
     keepOriginalSystem,
     blocks,
     regexes,
+    requestRegexes,
+    responseRegexes,
+    needsProvider: providers.length > 0,
+    hasPromptEffect: false,
+    hasRequestEffect: false,
+    hasResponseEffect: responseRegexes.length > 0,
+    hasEffect: false,
   }
+  rule.hasPromptEffect = hasPromptEffect(rule)
+  rule.hasRequestEffect = rule.hasPromptEffect || requestRegexes.length > 0
+  rule.hasEffect = rule.hasRequestEffect || rule.hasResponseEffect
+  return rule
 }
 
 function normalizeRole(role) {
@@ -305,10 +394,6 @@ function normalizeRegexes(rawRegexes) {
   return out
 }
 
-function needsProvider(rule) {
-  return rule.providers.length > 0
-}
-
 function hasPromptEffect(rule) {
   if (!rule.advanced) {
     return rule.systemPrompt.length > 0
@@ -336,30 +421,6 @@ function hasPromptEffect(rule) {
   return false
 }
 
-function hasRequestRegex(rule) {
-  for (let i = 0; i < rule.regexes.length; i++) {
-    const d = rule.regexes[i].direction
-    if (d === "request" || d === "both") return true
-  }
-  return false
-}
-
-function hasResponseRegex(rule) {
-  for (let i = 0; i < rule.regexes.length; i++) {
-    const d = rule.regexes[i].direction
-    if (d === "response" || d === "both") return true
-  }
-  return false
-}
-
-function hasRequestEffect(rule) {
-  return hasPromptEffect(rule) || hasRequestRegex(rule)
-}
-
-function hasEffect(rule) {
-  return hasPromptEffect(rule) || hasRequestRegex(rule) || hasResponseRegex(rule)
-}
-
 // ---------------------------------------------------------------------------
 // Matching: agents, models, providers
 // ---------------------------------------------------------------------------
@@ -382,54 +443,49 @@ function wildcardToRegExp(pattern) {
   return new RegExp("^" + parts.join(".*") + "$", "i")
 }
 
-function matchesWildcard(value, pattern) {
-  if (pattern.indexOf("*") < 0) return value.toLowerCase() === pattern.toLowerCase()
-  return wildcardToRegExp(pattern).test(value)
-}
-
 // Matches a prefix against the whole model ID or after any "/" segment
 // (compatible with official @magpie-community/middleware-system-prompt),
 // plus optional "*" glob matching when a pattern contains "*".
-function matchesModels(id, patterns) {
+function matchesModels(id, matchers) {
   const s = String(id || "").toLowerCase()
   if (!s) return false
   const starts = [0]
   for (let i = s.indexOf("/"); i >= 0; i = s.indexOf("/", i + 1)) {
     starts.push(i + 1)
   }
-  for (let i = 0; i < patterns.length; i++) {
-    const p = patterns[i]
-    if (!p) continue
-    if (p.indexOf("*") >= 0) {
-      const re = wildcardToRegExp(p)
+  for (let i = 0; i < matchers.length; i++) {
+    const m = matchers[i]
+    if (m.re) {
       for (let j = 0; j < starts.length; j++) {
-        if (re.test(s.slice(starts[j]))) return true
+        if (m.re.test(s.slice(starts[j]))) return true
       }
     } else {
       for (let j = 0; j < starts.length; j++) {
-        if (s.startsWith(p, starts[j])) return true
+        if (s.startsWith(m.lower, starts[j])) return true
       }
     }
   }
   return false
 }
 
-function matchesRuleModel(modelPatterns, provider, fallbackModel) {
+function matchesRuleModel(modelMatchers, provider, fallbackModel) {
   const pm = provider && typeof provider.model === "string" ? provider.model : ""
   if (pm) {
-    if (matchesModels(pm, modelPatterns)) return true
-    if (provider && provider.id && matchesModels(provider.id + "/" + pm, modelPatterns)) return true
+    if (matchesModels(pm, modelMatchers)) return true
+    if (provider && provider.id && matchesModels(provider.id + "/" + pm, modelMatchers)) return true
     return false
   }
-  return matchesModels(fallbackModel, modelPatterns)
+  return matchesModels(fallbackModel, modelMatchers)
 }
 
-function matchesProviders(patterns, provider) {
-  if (!patterns.length) return true
+function matchesProviders(matchers, provider) {
+  if (!matchers.length) return true
   const id = provider && typeof provider.id === "string" ? provider.id.trim() : ""
   if (!id) return false
-  for (let i = 0; i < patterns.length; i++) {
-    if (matchesWildcard(id, patterns[i])) return true
+  const lower = id.toLowerCase()
+  for (let i = 0; i < matchers.length; i++) {
+    const m = matchers[i]
+    if (m.re ? m.re.test(id) : lower === m.lower) return true
   }
   return false
 }
@@ -439,7 +495,11 @@ function resolveResponseRegexes(ctx) {
   if (state && Array.isArray(state.responseRegexes)) {
     return state.responseRegexes
   }
-  const rules = normalizeRules(ctx && ctx.options)
+  const rules = getNormalizedRules(ctx && ctx.options)
+  if (!rules.length) {
+    if (state) state.responseRegexes = []
+    return []
+  }
   const provider = (ctx && ctx.provider) || (state && state.provider) || {}
   const fallbackModel = (state && typeof state.requestModel === "string" && state.requestModel)
     ? state.requestModel
@@ -448,15 +508,12 @@ function resolveResponseRegexes(ctx) {
 
   for (let i = 0; i < rules.length; i++) {
     const rule = rules[i]
-    if (!hasResponseRegex(rule)) continue
+    if (!rule.hasResponseEffect) continue
     if (!matchesAgents(rule.agents, ctx)) continue
-    if (!matchesProviders(rule.providers, provider)) continue
-    if (rule.models.length > 0 && !matchesRuleModel(rule.models, provider, fallbackModel)) continue
-    for (let j = 0; j < rule.regexes.length; j++) {
-      const rx = rule.regexes[j]
-      if (rx.direction === "response" || rx.direction === "both") {
-        out.push(rx)
-      }
+    if (!matchesProviders(rule.providerMatchers, provider)) continue
+    if (rule.models.length > 0 && !matchesRuleModel(rule.modelMatchers, provider, fallbackModel)) continue
+    for (let j = 0; j < rule.responseRegexes.length; j++) {
+      out.push(rule.responseRegexes[j])
     }
   }
 
@@ -469,8 +526,10 @@ function resolveResponseRegexes(ctx) {
 // ---------------------------------------------------------------------------
 
 function collectRequestRegexes(rule) {
+  if (!rule) return []
+  if (Array.isArray(rule.requestRegexes)) return rule.requestRegexes
   const out = []
-  if (!rule || !Array.isArray(rule.regexes)) return out
+  if (!Array.isArray(rule.regexes)) return out
   for (let i = 0; i < rule.regexes.length; i++) {
     const rx = rule.regexes[i]
     if (rx.direction === "request" || rx.direction === "both") out.push(rx)

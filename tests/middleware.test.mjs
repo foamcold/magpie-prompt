@@ -801,3 +801,113 @@ test("regex safety: invalid patterns, empty patterns, disabled entries, and sequ
   })
   assert.equal(out.messages[0].content, "run final now")
 })
+
+// 9. Preset schema: master switch, single active preset, global vs custom scope
+test("preset mode: only active_preset takes effect and master switch controls entire plugin", () => {
+  const baseOptions = {
+    enabled: true,
+    active_preset: "p2",
+    presets: [
+      {
+        id: "p1",
+        name: "Preset One",
+        scope_mode: "global",
+        system_prompt: "FROM P1",
+        override: true,
+        regexes: [{ pattern: "hi", flags: "g", replacement: "P1_OUT", direction: "response", scope: "all" }],
+      },
+      {
+        id: "p2",
+        name: "Preset Two",
+        scope_mode: "global",
+        system_prompt: "FROM P2",
+        override: true,
+        regexes: [{ pattern: "hi", flags: "g", replacement: "P2_OUT", direction: "response", scope: "all" }],
+      },
+    ],
+  }
+
+  // Only p2 runs on request and response (p1 is ignored even though both exist in presets[])
+  const reqOut = runGateway({
+    ctx: { protocol: "chat" },
+    options: baseOptions,
+    request: { model: "gpt-5", messages: [{ role: "user", content: "hello" }] },
+  })
+  assert.deepEqual(reqOut.messages, [
+    { role: "system", content: "FROM P2" },
+    { role: "user", content: "hello" },
+  ])
+
+  const respOut = mw.onResponse(
+    { choices: [{ message: { role: "assistant", content: "hi there" } }] },
+    { protocol: "chat", status: 200, options: baseOptions, state: {} },
+  )
+  assert.equal(respOut.choices[0].message.content, "P2_OUT there")
+
+  // Master switch OFF disables onRequest, onProvider, onResponse, and onEvent completely
+  const offOptions = { ...baseOptions, enabled: false }
+  const ctxOff = { protocol: "chat", options: offOptions, state: {} }
+  assert.equal(mw.onRequest({ model: "gpt-5", messages: [{ role: "user", content: "hello" }] }, ctxOff), undefined)
+  assert.equal(mw.onProvider({ model: "gpt-5", messages: [{ role: "user", content: "hello" }] }, { ...ctxOff, provider: { id: "openai", model: "gpt-5" } }), undefined)
+  assert.equal(mw.onResponse({ choices: [{ message: { role: "assistant", content: "hi" } }] }, { ...ctxOff, status: 200 }), undefined)
+  assert.equal(mw.onEvent({ choices: [{ delta: { content: "hi" } }] }, ctxOff), undefined)
+
+  // Missing active_preset gracefully falls back to presets[0]
+  const fallbackOut = runGateway({
+    ctx: { protocol: "chat" },
+    options: { enabled: true, active_preset: "non-existent", presets: baseOptions.presets },
+    request: { model: "gpt-5", messages: [{ role: "user", content: "hello" }] },
+  })
+  assert.equal(fallbackOut.messages[0].content, "FROM P1")
+})
+
+test("preset mode: scope_mode global ignores saved custom filters while custom enforces them", () => {
+  const globalPresetOpts = {
+    enabled: true,
+    active_preset: "p-main",
+    presets: [
+      {
+        id: "p-main",
+        name: "Saved Filters But Global",
+        scope_mode: "global",
+        providers: ["only-this-relay"],
+        models: ["claude-"],
+        agents: ["claude"],
+        system_prompt: "GLOBAL APPLIED",
+        override: true,
+      },
+    ],
+  }
+
+  // Because scope_mode is "global", it applies immediately in onRequest even for non-matching provider/model/agent
+  const reqGlobal = runGateway({
+    ctx: { protocol: "chat", agent: "codex" },
+    options: globalPresetOpts,
+    provider: { id: "openai", model: "gpt-5" },
+    request: { model: "gpt-5", messages: [{ role: "user", content: "hi" }] },
+  })
+  assert.equal(reqGlobal.messages[0].content, "GLOBAL APPLIED")
+
+  // Switching scope_mode to "custom" enforces providers/models/agents
+  const customPresetOpts = {
+    enabled: true,
+    active_preset: "p-main",
+    presets: [{ ...globalPresetOpts.presets[0], scope_mode: "custom" }],
+  }
+
+  const reqMiss = runGateway({
+    ctx: { protocol: "chat", agent: "codex" },
+    options: customPresetOpts,
+    provider: { id: "openai", model: "gpt-5" },
+    request: { model: "gpt-5", messages: [{ role: "user", content: "hi" }] },
+  })
+  assert.equal(reqMiss.messages.length, 1)
+
+  const reqHit = runGateway({
+    ctx: { protocol: "chat", agent: "claude" },
+    options: customPresetOpts,
+    provider: { id: "only-this-relay", model: "claude-sonnet-4-5" },
+    request: { model: "group/main", messages: [{ role: "user", content: "hi" }] },
+  })
+  assert.equal(reqHit.messages[0].content, "GLOBAL APPLIED")
+})

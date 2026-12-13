@@ -2,7 +2,7 @@
 
 [English](README.md) | **简体中文**
 
-基于 [magpie](https://usemagpie.ai) 官方社区插件 `@magpie-community/middleware-system-prompt` 增强打造的提示词工作室（Prompt Studio）网关中间件，支持多角色消息编排与双向正则替换，内置中英双语可视化设置页面，零外部依赖，完整支持 `Anthropic`、`OpenAI Chat`、`OpenAI Responses`、`Google Gemini` 四大协议。
+基于 [magpie](https://usemagpie.ai) 官方社区插件 `@magpie-community/middleware-system-prompt` 增强打造的提示词工作室（Prompt Studio）网关中间件，采用**预设管理架构**，支持多角色消息编排与双向细粒度正则替换，内置中英双语可视化设置页面，零外部依赖，完整支持 `Anthropic`、`OpenAI Chat`、`OpenAI Responses`、`Google Gemini` 四大协议。
 
 ## 界面预览
 
@@ -14,44 +14,34 @@
 
 ![Prompt Studio — 英文界面](docs/preview-en.png)
 
-## 核心增强功能
+## 核心功能
 
-1. **可选生效范围过滤（全部留空时默认对所有请求生效）**
-   - **供应商 ID（可选，`providers`）**：在 `onProvider` 阶段按实际路由命中的 `ctx.provider.id` 精准过滤（不区分大小写，支持 `*` 通配符如 `team-*`）。在路由组 / Fallback 场景下各候选供应商独立隔离，互不污染。页面自动读取 Magpie 已配置供应商供一键点选，并在供应商菜单提供「配置提示词」快捷入口。
-   - **模型前缀（可选，`models`）**：支持完整模型 ID 或任意 `/` 后的段前缀与 `*` 通配符匹配。
-   - **客户端 Agent（可选，`agents`）**：支持 `claude`、`claude-desktop`、`codex`、`opencode`、`pi`、`omp`、`gemini`、`agy`、`cursor`、`cline`、`aider`、`zed`、`droid`、`hermes`、`dsh`、`goose`、`amp`、`openclaw`、`cherrystudio`、`copilot`、`kettu` 等主流客户端一键快捷选择与自定义输入。
+1. **预设管理（单预设生效 + 实时总开关 + 导入导出）**
+   - **插件总开关 (`enabled`)**：顶部一键开启或关闭整个插件，切换即实时生效（不受保存/放弃修改影响），关闭后零开销原样透传所有请求与响应。
+   - **单预设生效 (`active_preset` + `presets`)**：通过预设下拉栏快速切换、新建、重命名、复制、删除预设，同一时间仅当前选中的预设生效。
+   - **导入 / 导出预设**：支持导出当前预设或全部预设合集（`.json` 文件下载或一键复制 JSON）；导入支持文件选择、拖拽上传与直接粘贴，自动识别 Prompt Studio 预设/合集、旧版规则格式以及通用对话补全预设 JSON（`prompts`、`prompt_order` 与 `extensions.regex_scripts`）。
 
-2. **默认简单模式 + 高级编排模式开关 (`advanced`)**
-   - **默认关闭（简单模式）**：仅注入系统提示词（与官方 `system-prompt` 完全兼容），当请求已有系统提示词时支持四种策略：
-     - 追加到原系统提示词之后（`override: true, position: "append"`，推荐，保护 Prompt Cache）
-     - 前置到原系统提示词之前（`override: true, position: "prepend"`，New API 风格）
-     - 仅保留原系统提示词（`override: false`）
-     - 完全替换原系统提示词（`override: true, position: "replace"`，不推荐）
-   - **开启高级编排模式**：提供可视化拖拽消息序列编排器，自由添加、启用/禁用、复制、拖拽或上下调整以下五类节点：
-     - **原系统提示词 (`original_system`)**：内置标识，代表客户端自带的系统提示词，可调整顺序或关闭以移除。
-     - **系统提示词 (`system`)**：可添加任意条，随意放置在原系统提示词前后或对话中。
-     - **用户提示词 (`user`)**：可添加任意条，插在系统提示词与原文之间，或追加到原文之后。
-     - **助手提示词 (`assistant`)**：可添加任意条，与用户提示词自由组合（支持 Few-shot / 确认对话 / 原文后 Prefill 预填）；Gemini 协议下自动映射为 `model` 角色。
-     - **原文标识 (`original`)**：内置标识（不可删除），代表客户端发来的原始对话消息流，可自由拖拽位置。
+2. **生效范围：全局 / 自定义 (`scope_mode`)**
+   - **全局模式 (`global`)**：对所有经过 Magpie 的请求生效，界面自动收起为精简单行。
+   - **自定义模式 (`custom`)**：按需展开可选过滤条件（留空表示不限制，多项条件同时满足为 AND；切回全局模式时仍会保留已填条件）：
+     - **供应商 ID（可选，`providers`）**：在 `onProvider` 阶段按实际命中的 `ctx.provider.id` 过滤（不区分大小写，支持 `*` 通配符，Fallback 候选供应商严格隔离），自动列出 Magpie 已配置供应商。
+     - **模型前缀（可选，`models`）**：支持完整模型 ID、`/` 后的任意段前缀与 `*` 通配符。
+     - **客户端 Agent（可选，`agents`）**：内置 21 个主流 Agent 快捷选择与自定义输入。
 
-3. **正则替换 (`regexes`)：请求/返回双向与细粒度条目控制**
-   - **生效方向 (`direction`)**：
-     - `request`（**发送到上游**）：在请求发往上游前重写文本；
-     - `response`（**返回到客户端**）：在回复返回客户端时重写（同时支持非流式 `onResponse` 与流式 SSE `onEvent`，并自动对齐最终命中的 Fallback 供应商）；
-     - `both`（**双向**）：同一条正则同时对发送和返回生效。
-   - **生效范围 (`scope`)**：
-     - `all`（**全部**）：对原文与当前规则自定义提示词同时生效（返回侧默认仅作用于回复正文，避免误改带签名的思考块）；
-     - `original`（**仅原文**）：仅对客户端发来的原系统提示词和原对话消息生效；
-     - `custom`（**仅自定义**）：仅对当前规则注入的自定义提示词生效；
-     - `targets`（**指定条目**）：可精准勾选生效条目，包括：
-       - 原文侧：`original_system`（原系统提示词）、`original`（全部原文对话）、`original_user`（仅原文用户消息）、`original_assistant`（仅原文助手消息）
-       - 自定义侧：`custom_system`（简单模式自定义系统提示词）或高级编排中的任意单个自定义条目 `block:<id>`
-       - 返回侧：`response_text`（返回回复正文）、`response_thinking`（返回思考/推理内容）
-   - 支持标准正则标志（`g` / `i` / `m` / `s` / `u`）、捕获组替换（`$1` / `$2` / `$&`）、实时语法校验、顺序链式执行与异常正则容错。
+3. **精简列表视图 + 独立编辑弹窗（含搜索替换与基础编辑操作）**
+   - **默认简单模式 (`advanced: false`)**：单行展示系统提示词名称、摘要与字符数，配合四种已有系统提示词处理策略（追加 / 前置 / 仅保留 / 完全替换）。
+   - **高级编排模式 (`advanced: true`)**：精简条目列表，仅展示角色标签、名称、字符数、开关与操作按钮，支持自由拖拽排序与上下移动，支持 `原系统提示词`、`系统`、`用户`、`助手`、`原对话消息流` 五类节点。
+   - **独立提示词编辑界面**：点击条目或「编辑」按钮打开完整编辑器，内置 **撤销 / 重做**（`Ctrl+Z` / `Ctrl+Y`）、**查找与替换**（`Ctrl+F` / `Ctrl+H`，支持区分大小写 `Aa`、正则搜索 `.*`、上/下一个定位、单条替换、全部替换）、全选、复制、整理空白、清空，以及实时行列与字数/Token 估算。
 
-4. **多规则支持 (`rules`) & 实时协议预览**
-   - 支持在可视化页面管理多条独立规则，单规则时自动保存为扁平 JSON 方便 CLI 查看。
-   - 内置四大协议 **发送预览 / 返回预览** 与原始 Options JSON 导入/导出。
+4. **双向正则替换 (`regexes`) + 实时测试器**
+   - 精简列表仅显示方向标签、名称、作用域标签与正则摘要，支持拖拽排序与快速开关。
+   - 点击「编辑」打开正则编辑弹窗：支持方向（发送到上游 / 返回客户端 / 双向）、范围（全部 / 仅原对话 / 仅自定义 / 指定条目）、细粒度目标条目勾选（`original_system`、`original`、`original_user`、`original_assistant`、`custom_system`、`block:<id>`、`response_text`、`response_thinking`）、标志位（`g`/`i`/`m`/`s`/`u`）、替换文本查找替换，以及 **实时正则测试预览**。
+   - 返回侧同时支持非流式（`onResponse`）与流式 SSE（`onEvent`），并准确跟随最终命中的 Fallback 供应商。
+
+5. **性能优化与向后兼容**
+   - 中间件内置 `WeakMap` 缓存，预编译正则与通配符匹配器，避免每个请求/流式分片重复解析。
+   - 前端使用精简列表 DOM、`DocumentFragment` 批量渲染、防抖脏检查与预览渲染，并实时提示 Magpie 64 KB 配置上限。
+   - 完全兼容官方 `system-prompt` 扁平配置与旧版 `rules: [...]` 配置，打开页面自动平滑迁移。
 
 ## 安装方式
 
@@ -65,114 +55,39 @@ magpie plugin add https://github.com/foamcold/magpie-prompt
 magpie plugin add /path/to/magpie-prompt
 ```
 
-安装并启用后：
-- 在 Magpie 侧边栏 **Plugins › 提示词工作室 (Prompt Studio)** 打开可视化配置页面；
-- 或通过 CLI 直接配置 JSON：
-
-```bash
-magpie plugin options magpie-prompt '{"system_prompt":"用中文回答。","override":true,"providers":["my-relay"]}'
-```
-
-## 配置示例
-
-### 1. 默认模式（可选按供应商 ID / 模型 / Agent 过滤）
+## 配置示例（预设格式）
 
 ```json
 {
-  "system_prompt": "请使用简洁的中文回答。",
-  "override": true,
-  "position": "append",
-  "providers": ["my-relay"],
-  "models": ["gemini-2.5"],
-  "agents": ["claude", "pi"],
-  "advanced": false
-}
-```
-
-### 2. 高级编排模式（在系统提示词与原文之间插入任意用户/助手提示词）
-
-```json
-{
-  "providers": ["my-relay"],
-  "advanced": true,
-  "blocks": [
-    { "role": "original_system", "enabled": true },
-    { "role": "system", "content": "严格遵守输出格式。", "enabled": true },
-    { "role": "user", "content": "请确认你已理解以上规则。", "enabled": true },
-    { "role": "assistant", "content": "明白，我将严格按照规则执行。", "enabled": true },
-    { "role": "original", "enabled": true },
-    { "role": "assistant", "content": "好的，以下是回答：\n", "enabled": true }
-  ]
-}
-```
-
-### 3. 正则替换示例（指定方向、范围与单条目）
-
-```json
-{
-  "advanced": true,
-  "blocks": [
-    { "id": "orig-sys", "role": "original_system", "enabled": true },
-    { "id": "blk-sys", "role": "system", "content": "请以 {{ROLE}} 身份回答。", "enabled": true },
-    { "id": "orig-msg", "role": "original", "enabled": true }
-  ],
-  "regexes": [
+  "enabled": true,
+  "active_preset": "coding",
+  "presets": [
     {
-      "name": "替换指定自定义条目占位符",
-      "enabled": true,
-      "pattern": "\\{\\{ROLE\\}\\}",
-      "flags": "g",
-      "replacement": "资深架构师",
-      "direction": "request",
-      "scope": "targets",
-      "targets": ["block:blk-sys"]
-    },
-    {
-      "name": "仅脱敏原文用户消息",
-      "enabled": true,
-      "pattern": "sk-[A-Za-z0-9]{16,}",
-      "flags": "g",
-      "replacement": "[REDACTED_KEY]",
-      "direction": "request",
-      "scope": "targets",
-      "targets": ["original_user"]
-    },
-    {
-      "name": "清理模型返回中的多余前缀",
-      "enabled": true,
-      "pattern": "^当然可以[！!，,]\\s*",
-      "flags": "g",
-      "replacement": "",
-      "direction": "response",
-      "scope": "all"
-    }
-  ]
-}
-```
-
-### 4. 多规则模式 (`rules`)
-
-```json
-{
-  "rules": [
-    {
-      "name": "全局中文偏好",
-      "enabled": true,
-      "system_prompt": "优先使用中文交流。",
-      "override": true,
-      "position": "append",
-      "advanced": false
-    },
-    {
-      "name": "中转站高级编排",
-      "enabled": true,
+      "id": "coding",
+      "name": "代码开发预设",
+      "scope_mode": "custom",
       "providers": ["my-relay"],
+      "agents": ["claude", "pi"],
       "advanced": true,
       "blocks": [
-        { "role": "original_system", "enabled": true },
-        { "role": "user", "content": "Ready?", "enabled": true },
-        { "role": "assistant", "content": "Ready.", "enabled": true },
-        { "role": "original", "enabled": true }
+        { "id": "orig-sys", "role": "original_system", "enabled": true },
+        { "id": "blk-sys", "role": "system", "name": "回答规范", "content": "请使用简洁准确的中文回答。", "enabled": true },
+        { "id": "blk-u1", "role": "user", "name": "确认指令", "content": "请确认你已理解以上规则。", "enabled": true },
+        { "id": "blk-a1", "role": "assistant", "name": "助手确认", "content": "明白，我将严格执行。", "enabled": true },
+        { "id": "orig-msg", "role": "original", "enabled": true }
+      ],
+      "regexes": [
+        {
+          "id": "rx-1",
+          "name": "脱敏用户密钥",
+          "enabled": true,
+          "pattern": "sk-[A-Za-z0-9]{16,}",
+          "flags": "g",
+          "replacement": "[REDACTED]",
+          "direction": "request",
+          "scope": "targets",
+          "targets": ["original_user"]
+        }
       ]
     }
   ]

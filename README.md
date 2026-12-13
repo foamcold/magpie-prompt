@@ -2,7 +2,7 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-An enhanced prompt orchestration and bidirectional regex rewriting gateway middleware for [magpie](https://usemagpie.ai), built on top of the official `@magpie-community/middleware-system-prompt`. Includes a zero-dependency visual configuration UI with bilingual (English / Chinese) support across **Anthropic**, **OpenAI Chat**, **OpenAI Responses**, and **Google Gemini** protocols.
+A preset-based prompt orchestration and bidirectional regex rewriting gateway middleware for [magpie](https://usemagpie.ai), built on top of the official `@magpie-community/middleware-system-prompt`. Includes a zero-dependency visual configuration UI with bilingual (English / Chinese) support across **Anthropic**, **OpenAI Chat**, **OpenAI Responses**, and **Google Gemini** protocols.
 
 ## Screenshots
 
@@ -16,46 +16,36 @@ An enhanced prompt orchestration and bidirectional regex rewriting gateway middl
 
 ## Key Features
 
-1. **Optional Targeting Scope (matches all requests when left empty)**
-   - **Provider IDs (`providers`)**: Filtered in `onProvider` against the routed `ctx.provider.id` (case-insensitive, supports `*` wildcards such as `team-*`). Each fallback candidate is isolated in routing groups. The UI automatically lists providers configured in magpie and adds a **Configure prompts** shortcut in the provider menu.
-   - **Model Prefixes (`models`)**: Matches full model IDs, any segment after `/`, and `*` glob wildcards.
-   - **Client Agents (`agents`)**: One-click quick pick for mainstream agents (`claude`, `claude-desktop`, `codex`, `opencode`, `pi`, `omp`, `gemini`, `agy`, `cursor`, `cline`, `aider`, `zed`, `droid`, `hermes`, `dsh`, `goose`, `amp`, `openclaw`, `cherrystudio`, `copilot`, `kettu`) plus custom input.
+1. **Preset Management (`presets` + `active_preset` + Master Switch)**
+   - **Master Plugin Switch (`enabled`)**: One live toggle in the top bar enables or disables the entire plugin immediately with zero overhead when disabled (independent from Save / Discard).
+   - **Single Active Preset (`active_preset`)**: Manage multiple presets (Create, Rename, Duplicate, Delete) via a clean dropdown bar — only the selected active preset takes effect at a time.
+   - **Import & Export Presets**: Export the active preset or all presets as `.json` (download or one-click copy). Import supports native Prompt Studio presets/bundles, legacy rule configs, and standard chat-completion preset JSON (`prompts`, `prompt_order`, and `extensions.regex_scripts`).
 
-2. **Simple Mode (Default) + Advanced Orchestration (`advanced`)**
-   - **Simple Mode (default, `advanced: false`)**: Injects a system prompt with 4 strategies when a request already has one (100% compatible with official `system-prompt`):
-     - Append after original (`override: true, position: "append"`, recommended to preserve prompt cache)
-     - Prepend before original (`override: true, position: "prepend"`, New API style)
-     - Keep original only (`override: false`)
-     - Replace original system prompt completely (`override: true, position: "replace"`, not recommended)
-   - **Advanced Orchestration (`advanced: true`)**: Visual drag-and-drop sequence editor to add, toggle, duplicate, and freely reorder 5 node types:
-     - **Original System Prompt (`original_system`)**: Built-in marker representing the client's original system prompt; reorder freely or toggle off to strip it.
-     - **System (`system`)**: Add any number of custom system prompt blocks before/after the original system prompt or mid-conversation.
-     - **User (`user`)**: Add any number of custom user prompt blocks between the system prompt and original conversation, or after it.
-     - **Assistant (`assistant`)**: Add any number of custom assistant blocks (for few-shot / acknowledgment turns or assistant prefill); automatically mapped to `model` on Gemini.
-     - **Original Messages (`original`)**: Built-in marker (non-deletable) representing the incoming conversation stream; drag freely to insert custom turns before or after it.
+2. **Targeting Scope: Global vs. Custom (`scope_mode`)**
+   - **Global (`scope_mode: "global"`)**: Applies the active preset to all requests passing through magpie (collapsed to a single compact bar).
+   - **Custom (`scope_mode: "custom"`)**: Optional filters (empty = match all; filled conditions combine with AND; preserved when switching to Global and back):
+     - **Provider IDs (`providers`)**: Filtered in `onProvider` against `ctx.provider.id` (case-insensitive, supports `*` wildcards such as `team-*`, isolated per fallback candidate). Auto-lists configured magpie providers.
+     - **Model Prefixes (`models`)**: Matches full model IDs, any segment after `/`, and `*` wildcards.
+     - **Client Agents (`agents`)**: One-click quick pick for 21 mainstream agents (`claude`, `claude-desktop`, `codex`, `opencode`, `pi`, `omp`, `gemini`, `agy`, `cursor`, `cline`, `aider`, `zed`, `droid`, `hermes`, `dsh`, `goose`, `amp`, `openclaw`, `cherrystudio`, `copilot`, `kettu`) plus custom input.
 
-3. **Bidirectional Regex Replacements (`regexes`)**
-   - **Direction (`direction`)**:
-     - `request` (**Outgoing to upstream**): Rewrite text before sending to the upstream provider (respects rule targeting scope).
-     - `response` (**Returning to client**): Rewrite replies coming back from upstream, supporting both non-streaming (`onResponse`) and streaming SSE (`onEvent`), while tracking the winning fallback provider.
-     - `both` (**Bidirectional**): Apply the same rule to both outgoing requests and incoming responses.
-   - **Apply Scope (`scope`)**:
-     - `all`: Applies to both original messages and custom prompts (on responses, safely targets reply text only so signed thinking blocks are never corrupted unintentionally).
-     - `original`: Only rewrites the client's original system prompt and original conversation messages.
-     - `custom`: Only rewrites custom prompt content injected by this rule.
-     - `targets` (**Specific entries**): Cherry-pick exact targets:
-       - Original side: `original_system`, `original` (all conversation messages), `original_user`, `original_assistant`
-       - Custom side: `custom_system` (Simple Mode) or any individual custom block `block:<id>` (Advanced Mode)
-       - Response side: `response_text`, `response_thinking`
-   - Supports standard RegExp flags (`g` / `i` / `m` / `s` / `u`), capture groups (`$1`, `$2`, `$&`), sequential chaining, live syntax validation, and fail-safe handling for invalid patterns.
+3. **Compact Prompt List & Rich Modal Editor**
+   - **Simple Mode (default, `advanced: false`)**: Compact system prompt entry with 4 existing-system strategies (`append`, `prepend`, `keep`, `replace`).
+   - **Advanced Orchestration (`advanced: true`)**: Compact single-row prompt list (name, role badge, char count, toggle switch, drag-and-drop reorder, up/down, duplicate, delete) supporting `original_system`, `system`, `user`, `assistant`, and `original` markers.
+   - **Dedicated Editor Modal**: Click **Edit** (or click any row) to open a focused editor with **Undo / Redo** (`Ctrl+Z` / `Ctrl+Y`), integrated **Find & Replace** (`Ctrl+F` / `Ctrl+H`, Case Sensitive `Aa`, RegExp `.*`, Next/Prev, Replace, Replace All), Select All, Copy, Trim Whitespace, Clear, and live Line/Column/Char/Token stats.
 
-4. **Multi-Rule Support (`rules`) & Live Preview**
-   - Manage multiple independent rules in the UI; single-rule configs serialize as clean flat JSON for convenient CLI inspection.
-   - Built-in live **Request** & **Response** protocol JSON preview across all 4 APIs plus Raw Options JSON import/export.
+4. **Bidirectional Regex Replacements (`regexes`) & Live Tester**
+   - Compact list rows showing direction badge, name, scope badge, and pattern preview with drag-and-drop reordering and inline toggles.
+   - Click **Edit** to open the Regex Editor modal with direction (`request`, `response`, `both`), scope (`all`, `original`, `custom`, `targets`), target entry chips (`original_system`, `original`, `original_user`, `original_assistant`, `custom_system`, `block:<id>`, `response_text`, `response_thinking`), flags (`g`/`i`/`m`/`s`/`u`), Find & Replace on replacement text, and a **Live Regex Tester**.
+   - Supports both non-streaming (`onResponse`) and streaming SSE (`onEvent`) responses while tracking the winning fallback provider.
+
+5. **Performance & Backwards Compatibility**
+   - WeakMap-cached preset normalization & pre-compiled `RegExp`/wildcard matchers in the middleware.
+   - Compact DOM list rendering (`DocumentFragment`), debounced dirty/preview updates, and live 64 KB Magpie options size indicator.
+   - 100% backwards compatible with official flat `system-prompt` options and legacy `rules: [...]` configs.
 
 ## Installation
 
-Install directly in magpie from GitHub (or from Discover by searching `magpie-prompt` / `Prompt Studio`):
+Install directly in magpie from **Plugins › Discover** (search `magpie-prompt`, `Prompt Studio`, or `提示词工作室`), or via CLI:
 
 ```bash
 # Install from GitHub
@@ -65,114 +55,39 @@ magpie plugin add https://github.com/foamcold/magpie-prompt
 magpie plugin add /path/to/magpie-prompt
 ```
 
-After enabling the plugin:
-- Open **Plugins › Prompt Studio** in the magpie sidebar to configure visually;
-- Or set options directly via CLI:
-
-```bash
-magpie plugin options magpie-prompt '{"system_prompt":"Reply concisely.","override":true,"providers":["my-relay"]}'
-```
-
-## Configuration Examples
-
-### 1. Simple Mode (with optional provider / model / agent filters)
+## Configuration Example (Preset Format)
 
 ```json
 {
-  "system_prompt": "Reply concisely in the user's language.",
-  "override": true,
-  "position": "append",
-  "providers": ["my-relay"],
-  "models": ["gemini-2.5"],
-  "agents": ["claude", "pi"],
-  "advanced": false
-}
-```
-
-### 2. Advanced Orchestration (insert user/assistant turns between system prompt and original messages)
-
-```json
-{
-  "providers": ["my-relay"],
-  "advanced": true,
-  "blocks": [
-    { "role": "original_system", "enabled": true },
-    { "role": "system", "content": "Follow output formatting rules strictly.", "enabled": true },
-    { "role": "user", "content": "Confirm you understand the instructions above.", "enabled": true },
-    { "role": "assistant", "content": "Understood. I will follow the instructions precisely.", "enabled": true },
-    { "role": "original", "enabled": true },
-    { "role": "assistant", "content": "Sure, here is the direct answer:\n", "enabled": true }
-  ]
-}
-```
-
-### 3. Regex Replacements (direction, scope, and specific entry targeting)
-
-```json
-{
-  "advanced": true,
-  "blocks": [
-    { "id": "orig-sys", "role": "original_system", "enabled": true },
-    { "id": "blk-sys", "role": "system", "content": "Respond as a {{ROLE}}.", "enabled": true },
-    { "id": "orig-msg", "role": "original", "enabled": true }
-  ],
-  "regexes": [
+  "enabled": true,
+  "active_preset": "coding",
+  "presets": [
     {
-      "name": "Fill placeholder in one specific block",
-      "enabled": true,
-      "pattern": "\\{\\{ROLE\\}\\}",
-      "flags": "g",
-      "replacement": "Senior Architect",
-      "direction": "request",
-      "scope": "targets",
-      "targets": ["block:blk-sys"]
-    },
-    {
-      "name": "Redact API keys in original user messages only",
-      "enabled": true,
-      "pattern": "sk-[A-Za-z0-9]{16,}",
-      "flags": "g",
-      "replacement": "[REDACTED_KEY]",
-      "direction": "request",
-      "scope": "targets",
-      "targets": ["original_user"]
-    },
-    {
-      "name": "Strip filler opener from model replies",
-      "enabled": true,
-      "pattern": "^Sure[!,.]?\\s*",
-      "flags": "g",
-      "replacement": "",
-      "direction": "response",
-      "scope": "all"
-    }
-  ]
-}
-```
-
-### 4. Multi-Rule Mode (`rules`)
-
-```json
-{
-  "rules": [
-    {
-      "name": "Global language preference",
-      "enabled": true,
-      "system_prompt": "Reply in the language the user writes in.",
-      "override": true,
-      "position": "append",
-      "advanced": false
-    },
-    {
-      "name": "Relay advanced orchestration",
-      "enabled": true,
+      "id": "coding",
+      "name": "Coding Assistant",
+      "scope_mode": "custom",
       "providers": ["my-relay"],
+      "agents": ["claude", "pi"],
       "advanced": true,
       "blocks": [
-        { "role": "original_system", "enabled": true },
-        { "role": "user", "content": "Ready?", "enabled": true },
-        { "role": "assistant", "content": "Ready.", "enabled": true },
-        { "role": "original", "enabled": true }
+        { "id": "orig-sys", "role": "original_system", "enabled": true },
+        { "id": "blk-sys", "role": "system", "name": "Style Rules", "content": "Be concise and accurate.", "enabled": true },
+        { "id": "blk-u1", "role": "user", "name": "Handshake", "content": "Confirm you understand.", "enabled": true },
+        { "id": "blk-a1", "role": "assistant", "name": "Ack", "content": "Understood.", "enabled": true },
+        { "id": "orig-msg", "role": "original", "enabled": true }
+      ],
+      "regexes": [
+        {
+          "id": "rx-1",
+          "name": "Redact API keys",
+          "enabled": true,
+          "pattern": "sk-[A-Za-z0-9]{16,}",
+          "flags": "g",
+          "replacement": "[REDACTED]",
+          "direction": "request",
+          "scope": "targets",
+          "targets": ["original_user"]
+        }
       ]
     }
   ]
