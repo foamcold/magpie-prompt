@@ -17,8 +17,10 @@
   --role-user-soft: rgba(5, 150, 105, 0.12);
   --role-assistant: #d97706;
   --role-assistant-soft: rgba(217, 119, 6, 0.12);
-  --role-orig: #6366f1;
-  --role-orig-soft: rgba(99, 102, 241, 0.11);
+  --role-orig: #7c3aed;
+  --role-orig-soft: rgba(124, 58, 237, 0.10);
+  --advanced-on-border: color-mix(in srgb, var(--role-assistant) 58%, var(--line));
+  --advanced-on-bg: color-mix(in srgb, var(--role-assistant) 10%, var(--card));
 
   --radius: 10px;
   --radius-sm: 7px;
@@ -46,8 +48,10 @@
     --role-user-soft: rgba(52, 211, 153, 0.15);
     --role-assistant: #fbbf24;
     --role-assistant-soft: rgba(251, 191, 36, 0.15);
-    --role-orig: #818cf8;
-    --role-orig-soft: rgba(129, 140, 248, 0.16);
+    --role-orig: #a78bfa;
+    --role-orig-soft: rgba(167, 139, 250, 0.15);
+    --advanced-on-border: color-mix(in srgb, var(--role-assistant) 55%, var(--line));
+    --advanced-on-bg: color-mix(in srgb, var(--role-assistant) 13%, var(--card));
     --shadow-lg: 0 20px 56px rgba(0, 0, 0, 0.5);
   }
 }
@@ -59,8 +63,10 @@ html[data-theme="dark"] {
   --role-user-soft: rgba(52, 211, 153, 0.15);
   --role-assistant: #fbbf24;
   --role-assistant-soft: rgba(251, 191, 36, 0.15);
-  --role-orig: #818cf8;
-  --role-orig-soft: rgba(129, 140, 248, 0.16);
+  --role-orig: #a78bfa;
+  --role-orig-soft: rgba(167, 139, 250, 0.15);
+  --advanced-on-border: color-mix(in srgb, var(--role-assistant) 55%, var(--line));
+  --advanced-on-bg: color-mix(in srgb, var(--role-assistant) 13%, var(--card));
   --shadow-lg: 0 20px 56px rgba(0, 0, 0, 0.5);
 }
 
@@ -595,15 +601,19 @@ textarea {
   padding: 7px 11px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--accent) 4%, var(--card));
+  background: color-mix(in srgb, var(--fg) 3%, var(--card));
   cursor: pointer;
   user-select: none;
   transition: border-color 120ms ease, background-color 120ms ease;
 }
 
 .advanced-toggle-box:has(.switch-input:checked) {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  border-color: var(--advanced-on-border);
+  background: var(--advanced-on-bg);
+}
+
+.advanced-toggle-box .switch-input:checked {
+  background: var(--role-assistant);
 }
 
 .advanced-toggle-copy {
