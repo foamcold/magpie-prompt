@@ -1,8 +1,8 @@
-# magpie-prompt (Prompt Studio)
+# magpie-prompt · Prompt Studio
 
 [简体中文](README.md) | **English**
 
-A preset-based prompt orchestration and bidirectional regex rewriting gateway middleware for [magpie](https://usemagpie.ai), built on top of the official `@magpie-community/middleware-system-prompt`. Includes a zero-dependency visual configuration UI with bilingual (Chinese / English) support across **Anthropic**, **OpenAI Chat**, **OpenAI Responses**, and **Google Gemini** protocols.
+A preset-based prompt orchestration and bidirectional regex rewriting gateway middleware for [Magpie](https://usemagpie.ai), built on top of the official `@magpie-community/middleware-system-prompt`. Includes a zero-dependency visual configuration UI with bilingual (Chinese / English) support across **Anthropic**, **OpenAI Chat**, **OpenAI Responses**, and **Google Gemini** protocols.
 
 ## Screenshot
 
@@ -10,36 +10,41 @@ A preset-based prompt orchestration and bidirectional regex rewriting gateway mi
 
 ## Key Features
 
-1. **Preset Management (`presets` + `active_preset` + Live Master Switch)**
-   - **Master Plugin Switch (`enabled`)**: One live toggle in the top bar enables or disables the entire plugin immediately (independent from Save / Discard) with zero overhead when disabled.
-   - **Single Active Preset (`active_preset`)**: Manage multiple presets (Create, Rename, Duplicate, Delete) via a clean dropdown bar — only the selected active preset takes effect at a time.
-   - **Import & Export Presets**: Export the active preset or all presets as `.json` (download or one-click copy). Import supports native Prompt Studio presets/bundles, legacy rule configs, and standard chat-completion preset JSON (`prompts`, `prompt_order`, and `extensions.regex_scripts`).
+### 1. Preset Management & Live Master Switch
 
-2. **Targeting Scope: Global vs. Custom (`scope_mode`)**
-   - **Global (`scope_mode: "global"`)**: Applies the active preset to all requests passing through magpie (collapsed to a single compact bar).
-   - **Custom (`scope_mode: "custom"`)**: Optional filters (empty = match all; filled conditions combine with AND; preserved when switching to Global and back):
-     - **Provider IDs (`providers`)**: Filtered in `onProvider` against `ctx.provider.id` (case-insensitive, supports `*` wildcards such as `team-*`, isolated per fallback candidate). Auto-lists configured magpie providers.
-     - **Model Prefixes (`models`)**: Matches full model IDs, any segment after `/`, and `*` wildcards.
-     - **Client Agents (`agents`)**: One-click quick pick for 21 mainstream agents (`claude`, `claude-desktop`, `codex`, `opencode`, `pi`, `omp`, `gemini`, `agy`, `cursor`, `cline`, `aider`, `zed`, `droid`, `hermes`, `dsh`, `goose`, `amp`, `openclaw`, `cherrystudio`, `copilot`, `kettu`) plus custom input.
+- **Live Master Switch** (`enabled`): Toggle the entire plugin on or off from the top bar with immediate effect, independent from Save / Discard. When disabled, all requests and responses pass through untouched with zero overhead.
+- **Single Active Preset** (`active_preset` + `presets`): Switch, create, rename, duplicate, and delete presets from a clean dropdown bar — only the active preset takes effect at a time.
+- **Import & Export Presets**: Export the active preset or all presets as `.json` (download or one-click copy). Import supports file picker, drag-and-drop, and paste, auto-detecting Prompt Studio presets/bundles, legacy rule configs, and standard chat-completion preset JSON (`prompts`, `prompt_order`, and `extensions.regex_scripts`).
 
-3. **Compact Aligned List & Resizable Editor Modal**
-   - **Simple Mode (default, `advanced: false`)**: Compact system prompt entry with 4 existing-system strategies (`append`, `prepend`, `keep`, `replace`).
-   - **Advanced Orchestration (`advanced: true`)**: Fixed-grid aligned compact prompt list (name, role badge, char count, toggle switch, drag-and-drop reorder, up/down, duplicate, delete, bilingual quick template) supporting `original_system`, `system`, `user`, `assistant`, and `original` markers.
-   - **Dedicated Editor Modal**: Click **Edit** (or any row) to open a resizable & maximizable editor with **Undo / Redo** (`Ctrl+Z` / `Ctrl+Y`), integrated **Find & Replace** (`Ctrl+F` / `Ctrl+H`, Case Sensitive `Aa`, RegExp `.*`, Next/Prev, Replace, Replace All), Select All, Copy, Trim Whitespace, Clear, and live Line/Column/Char/Token stats.
+### 2. Targeting Scope: Global / Custom
 
-4. **Bidirectional Regex Replacements (`regexes`) & Live Tester**
-   - Compact list rows showing direction badge, name, scope badge, and pattern preview with drag-and-drop reordering and inline toggles.
-   - Click **Edit** to open the resizable Regex Editor modal with direction (`request`, `response`, `both`), scope (`all`, `original`, `custom`, `targets`), target entry chips (`original_system`, `original`, `original_user`, `original_assistant`, `custom_system`, `block:<id>`, `response_text`, `response_thinking`), flags (`g`/`i`/`m`/`s`/`u`), Find & Replace on replacement text, and a **Live Regex Tester**.
-   - Supports both non-streaming (`onResponse`) and streaming SSE (`onEvent`) responses while tracking the winning fallback provider.
+- **Global Mode** (`scope_mode: "global"`): Applies the active preset to all requests passing through Magpie, collapsed to a single compact bar.
+- **Custom Mode** (`scope_mode: "custom"`): Optional filters (empty matches all; filled conditions combine with AND; preserved when switching back to Global):
+  - **Provider IDs** (`providers`): Filtered in `onProvider` against `ctx.provider.id` (case-insensitive, supports `*` wildcards, isolated per fallback candidate). Auto-lists configured Magpie providers.
+  - **Model Prefixes** (`models`): Matches full model IDs, any segment after `/`, and `*` wildcards.
+  - **Client Agents** (`agents`): One-click quick pick for 21 mainstream agents plus custom input.
 
-5. **Performance & Backwards Compatibility**
-   - WeakMap-cached preset normalization & pre-compiled `RegExp`/wildcard matchers in the middleware.
-   - Compact DOM list rendering (`DocumentFragment`), debounced dirty/preview updates, and live 64 KB Magpie options size indicator.
-   - 100% backwards compatible with official flat `system-prompt` options and legacy `rules: [...]` configs.
+### 3. Prompt Configuration & Resizable Editor Modal
+
+- **Simple Mode** (`advanced: false`): Compact system prompt entry with 4 existing-system strategies (`append`, `prepend`, `keep`, `replace`).
+- **Advanced Orchestration** (`advanced: true`): Fixed-grid aligned compact prompt list (name, role badge, character count, toggle switch, drag-and-drop reorder, up/down, duplicate, delete, bilingual quick template) supporting `original_system`, `system`, `user`, `assistant`, and `original` markers.
+- **Dedicated Editor Modal**: Click **Edit** (or any row) to open a resizable and maximizable editor with **Undo / Redo** (`Ctrl+Z` / `Ctrl+Y`), integrated **Find & Replace** (`Ctrl+F` / `Ctrl+H`, Case Sensitive `Aa`, RegExp `.*`, Next/Prev, Replace, Replace All), Select All, Copy, Trim Whitespace, Clear, and live Line/Column/Char/Token stats.
+
+### 4. Bidirectional Regex Replacements & Live Tester
+
+- Compact list rows showing direction badge, name, scope badge, and pattern preview with drag-and-drop reordering and inline toggles.
+- Click **Edit** to open the resizable Regex Editor modal with direction (`request`, `response`, `both`), scope (`all`, `original`, `custom`, `targets`), target entry chips (`original_system`, `original`, `original_user`, `original_assistant`, `custom_system`, `block:<id>`, `response_text`, `response_thinking`), flags (`g` / `i` / `m` / `s` / `u`), Find & Replace on replacement text, and a **Live Regex Tester**.
+- Supports both non-streaming (`onResponse`) and streaming SSE (`onEvent`) responses while tracking the winning fallback provider.
+
+### 5. Performance & Backwards Compatibility
+
+- WeakMap-cached preset normalization and pre-compiled `RegExp`/wildcard matchers in the middleware.
+- Compact DOM list rendering (`DocumentFragment`), debounced dirty/preview updates, and a live 64 KB Magpie options size indicator.
+- 100% backwards compatible with official flat `system-prompt` options and legacy `rules: [...]` configs.
 
 ## Installation
 
-Install directly in magpie from **Plugins › Discover** (search `magpie-prompt`, `Prompt Studio`, or `提示词工作室`), or via CLI:
+Install directly in Magpie from **Plugins › Discover** (search `magpie-prompt`, `Prompt Studio`, or `提示词工作室`), or via CLI:
 
 ```bash
 # Install from GitHub
@@ -49,7 +54,7 @@ magpie plugin add https://github.com/foamcold/magpie-prompt
 magpie plugin add /path/to/magpie-prompt
 ```
 
-## Configuration Example (Preset Format)
+## Configuration Example
 
 ```json
 {
@@ -92,10 +97,10 @@ magpie plugin add /path/to/magpie-prompt
 
 | Protocol | System Prompt Area | Conversation Area | Notes |
 | --- | --- | --- | --- |
-| **OpenAI Chat** | Leading `system` / `developer` messages | Remaining `messages` | Preserves original `developer` roles & array `content`; mid-conversation `system` blocks stay in place in Advanced Mode |
-| **Anthropic** | Top-level `system` | `messages` | Preserves existing `system` arrays & `cache_control`; all enabled `system` blocks combine in relative order |
+| **OpenAI Chat** | Leading `system` / `developer` messages | Remaining `messages` | Preserves original `developer` roles and array `content`; mid-conversation `system` blocks stay in place in Advanced Mode |
+| **Anthropic** | Top-level `system` | `messages` | Preserves existing `system` arrays and `cache_control`; all enabled `system` blocks combine in relative order |
 | **OpenAI Responses** | Top-level `instructions` | `input` | Leading `system` blocks merge into `instructions`; mid-conversation `system` blocks stay in `input`; string `input` auto-wraps to array |
-| **Google Gemini** | `systemInstruction` / `system_instruction` | `contents` | Preserves original key casing & `parts`; `assistant` blocks map to `{ role: "model", parts: [{ text }] }` |
+| **Google Gemini** | `systemInstruction` / `system_instruction` | `contents` | Preserves original key casing and `parts`; `assistant` blocks map to `{ role: "model", parts: [{ text }] }` |
 
 ## Running Tests
 
