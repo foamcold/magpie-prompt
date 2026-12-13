@@ -126,17 +126,17 @@ button, input, textarea, select {
   width: 36px;
   height: 36px;
   border-radius: 9px;
+  background: color-mix(in srgb, var(--fg) 4%, var(--pane));
+  border: 0.5px solid color-mix(in srgb, var(--line) 55%, transparent);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  overflow: hidden;
-  box-shadow: var(--shadow-sm);
 }
 
 .brand-badge svg {
-  width: 36px;
-  height: 36px;
+  width: 21px;
+  height: 21px;
   display: block;
 }
 
