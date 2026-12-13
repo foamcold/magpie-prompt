@@ -912,6 +912,7 @@
     dropSlot: -1,
     dragCancelled: false,
     editDebounceTimer: null,
+    statusTimer: null,
     statusText: "Reading settings…",
     statusTone: "",
   }
@@ -941,11 +942,33 @@
     })
   }
 
-  function setStatus(text, tone) {
+  function restoreIdleStatus() {
+    if (state.statusTimer) {
+      clearTimeout(state.statusTimer)
+      state.statusTimer = null
+    }
+    if (state.lastPayloadBytes > MAX_OPTIONS_BYTES) {
+      setStatus(t("Configuration exceeds Magpie's 64 KB options limit. Please shorten or remove unused presets."), "error")
+    } else if (state.dirty) {
+      setStatus(t("Unsaved changes."), "")
+    } else {
+      setStatus("", "")
+    }
+  }
+
+  function setStatus(text, tone, autoClearMs) {
+    if (state.statusTimer) {
+      clearTimeout(state.statusTimer)
+      state.statusTimer = null
+    }
     state.statusText = text
     state.statusTone = tone || ""
     els.statusMessage.textContent = text
     els.statusMessage.className = "status-text" + (tone ? " " + tone : "")
+    var delay = typeof autoClearMs === "number" ? autoClearMs : (tone === "ok" ? 3000 : 0)
+    if (delay > 0 && text) {
+      state.statusTimer = setTimeout(restoreIdleStatus, delay)
+    }
   }
 
   function updateSizeBadge(snapshotStr) {
@@ -977,7 +1000,7 @@
     } else if (state.dirty) {
       setStatus(t("Unsaved changes."), "")
     } else if (state.loaded) {
-      setStatus(t("No unsaved changes."), "")
+      setStatus("", "")
     }
     renderSummary()
     if (state.previewOpen) renderPreviewAndRaw(fullSnap)
@@ -3522,13 +3545,14 @@
   els.discardBtn.addEventListener("click", function () {
     if (!state.savedPayload) return
     loadOptions(clone(state.savedPayload), true)
-    setStatus(t("No unsaved changes."), "")
+    setStatus(t("No unsaved changes."), "", 2200)
   })
 
   if (i18n) {
     i18n.onChange(function () {
       translateStatic()
       renderAll()
+      if (state.loaded && state.statusTone !== "error") restoreIdleStatus()
     })
   }
 
@@ -3550,7 +3574,7 @@
         state.knownProviders = provs
         state.loaded = true
         loadOptions(opts)
-        setStatus(t("Ready."), "")
+        setStatus(t("Ready."), "", 2200)
       })
       .catch(function (err) {
         state.loaded = false
