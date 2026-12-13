@@ -1,61 +1,55 @@
-# magpie-prompt (Prompt Studio)
+# magpie-prompt (提示词工作室 / Prompt Studio)
 
-**English** | [简体中文](README.zh-CN.md)
+**简体中文** | [English](README.en.md)
 
-A preset-based prompt orchestration and bidirectional regex rewriting gateway middleware for [magpie](https://usemagpie.ai), built on top of the official `@magpie-community/middleware-system-prompt`. Includes a zero-dependency visual configuration UI with bilingual (English / Chinese) support across **Anthropic**, **OpenAI Chat**, **OpenAI Responses**, and **Google Gemini** protocols.
+基于 [magpie](https://usemagpie.ai) 官方社区插件 `@magpie-community/middleware-system-prompt` 增强打造的**提示词工作室（Prompt Studio）**网关中间件，采用预设管理架构，支持多角色消息编排与双向细粒度正则替换，内置中英双语可视化设置页面，零外部依赖，完整支持 `Anthropic`、`OpenAI Chat`、`OpenAI Responses`、`Google Gemini` 四大协议。
 
-## Screenshots
+## 界面预览
 
-### English UI
+![提示词工作室 — 中文界面](docs/preview-zh.png)
 
-![Prompt Studio — English UI](docs/preview-en.png)
+## 核心功能
 
-### Chinese UI (提示词工作室)
+1. **预设管理（单预设生效 + 实时总开关 + 导入导出）**
+   - **插件总开关 (`enabled`)**：顶部一键开启或关闭整个插件，切换即实时生效（不受保存/放弃修改影响），关闭后零开销原样透传所有请求与响应。
+   - **单预设生效 (`active_preset` + `presets`)**：通过预设下拉栏快速切换、新建、重命名、复制、删除预设，同一时间仅当前选中的预设生效。
+   - **导入 / 导出预设**：支持导出当前预设或全部预设合集（`.json` 文件下载或一键复制 JSON）；导入支持文件选择、拖拽上传与直接粘贴，自动识别 Prompt Studio 预设/合集、旧版规则格式以及通用对话补全预设 JSON（`prompts`、`prompt_order` 与 `extensions.regex_scripts`）。
 
-![Prompt Studio — Chinese UI](docs/preview-zh.png)
+2. **生效范围：全局 / 自定义 (`scope_mode`)**
+   - **全局模式 (`global`)**：对所有经过 Magpie 的请求生效，界面自动收起为精简单行。
+   - **自定义模式 (`custom`)**：按需展开可选过滤条件（留空表示不限制，多项条件同时满足为 AND；切回全局模式时仍会保留已填条件）：
+     - **供应商 ID（可选，`providers`）**：在 `onProvider` 阶段按实际命中的 `ctx.provider.id` 过滤（不区分大小写，支持 `*` 通配符，Fallback 候选供应商严格隔离），自动列出 Magpie 已配置供应商。
+     - **模型前缀（可选，`models`）**：支持完整模型 ID、`/` 后的任意段前缀与 `*` 通配符。
+     - **客户端 Agent（可选，`agents`）**：内置 21 个主流 Agent 快捷选择与自定义输入。
 
-## Key Features
+3. **精简列表视图 + 可缩放编辑弹窗（含搜索替换与基础编辑操作）**
+   - **默认简单模式 (`advanced: false`)**：单行展示系统提示词名称、摘要与字符数，配合四种已有系统提示词处理策略（追加 / 前置 / 仅保留 / 完全替换）。
+   - **高级编排模式 (`advanced: true`)**：固定列宽对齐的精简条目列表，仅展示角色标签、名称、字符数、开关与操作按钮，支持自由拖拽排序、上下移动与双语快捷模板，支持 `原系统提示词`、`系统`、`用户`、`助手`、`原对话消息流` 五类节点。
+   - **独立提示词编辑界面**：点击条目或「编辑」按钮打开编辑器，支持 **文本框与弹窗双向自由缩放** 及 **一键最大化**；内置 **撤销 / 重做**（`Ctrl+Z` / `Ctrl+Y`）、**查找与替换**（`Ctrl+F` / `Ctrl+H`，支持区分大小写 `Aa`、正则搜索 `.*`、上/下一个定位、单条替换、全部替换）、全选、复制、整理空白、清空，以及实时行列与字数/Token 估算。
 
-1. **Preset Management (`presets` + `active_preset` + Master Switch)**
-   - **Master Plugin Switch (`enabled`)**: One live toggle in the top bar enables or disables the entire plugin immediately with zero overhead when disabled (independent from Save / Discard).
-   - **Single Active Preset (`active_preset`)**: Manage multiple presets (Create, Rename, Duplicate, Delete) via a clean dropdown bar — only the selected active preset takes effect at a time.
-   - **Import & Export Presets**: Export the active preset or all presets as `.json` (download or one-click copy). Import supports native Prompt Studio presets/bundles, legacy rule configs, and standard chat-completion preset JSON (`prompts`, `prompt_order`, and `extensions.regex_scripts`).
+4. **双向正则替换 (`regexes`) + 实时测试器**
+   - 精简列表仅显示方向标签、名称、作用域标签与正则摘要，支持拖拽排序与快速开关。
+   - 点击「编辑」打开可缩放正则编辑弹窗：支持方向（发送到上游 / 返回客户端 / 双向）、范围（全部 / 仅原对话 / 仅自定义 / 指定条目）、细粒度目标条目勾选（`original_system`、`original`、`original_user`、`original_assistant`、`custom_system`、`block:<id>`、`response_text`、`response_thinking`）、标志位（`g`/`i`/`m`/`s`/`u`）、替换文本查找替换，以及 **实时正则测试预览**。
+   - 返回侧同时支持非流式（`onResponse`）与流式 SSE（`onEvent`），并准确跟随最终命中的 Fallback 供应商。
 
-2. **Targeting Scope: Global vs. Custom (`scope_mode`)**
-   - **Global (`scope_mode: "global"`)**: Applies the active preset to all requests passing through magpie (collapsed to a single compact bar).
-   - **Custom (`scope_mode: "custom"`)**: Optional filters (empty = match all; filled conditions combine with AND; preserved when switching to Global and back):
-     - **Provider IDs (`providers`)**: Filtered in `onProvider` against `ctx.provider.id` (case-insensitive, supports `*` wildcards such as `team-*`, isolated per fallback candidate). Auto-lists configured magpie providers.
-     - **Model Prefixes (`models`)**: Matches full model IDs, any segment after `/`, and `*` wildcards.
-     - **Client Agents (`agents`)**: One-click quick pick for 21 mainstream agents (`claude`, `claude-desktop`, `codex`, `opencode`, `pi`, `omp`, `gemini`, `agy`, `cursor`, `cline`, `aider`, `zed`, `droid`, `hermes`, `dsh`, `goose`, `amp`, `openclaw`, `cherrystudio`, `copilot`, `kettu`) plus custom input.
+5. **性能优化与向后兼容**
+   - 中间件内置 `WeakMap` 缓存，预编译正则与通配符匹配器，避免每个请求/流式分片重复解析。
+   - 前端使用精简列表 DOM、`DocumentFragment` 批量渲染、防抖脏检查与预览渲染，并实时提示 Magpie 64 KB 配置上限。
+   - 完全兼容官方 `system-prompt` 扁平配置与旧版 `rules: [...]` 配置，打开页面自动平滑迁移。
 
-3. **Compact Prompt List & Rich Modal Editor**
-   - **Simple Mode (default, `advanced: false`)**: Compact system prompt entry with 4 existing-system strategies (`append`, `prepend`, `keep`, `replace`).
-   - **Advanced Orchestration (`advanced: true`)**: Compact single-row prompt list (name, role badge, char count, toggle switch, drag-and-drop reorder, up/down, duplicate, delete) supporting `original_system`, `system`, `user`, `assistant`, and `original` markers.
-   - **Dedicated Editor Modal**: Click **Edit** (or click any row) to open a focused editor with **Undo / Redo** (`Ctrl+Z` / `Ctrl+Y`), integrated **Find & Replace** (`Ctrl+F` / `Ctrl+H`, Case Sensitive `Aa`, RegExp `.*`, Next/Prev, Replace, Replace All), Select All, Copy, Trim Whitespace, Clear, and live Line/Column/Char/Token stats.
+## 安装方式
 
-4. **Bidirectional Regex Replacements (`regexes`) & Live Tester**
-   - Compact list rows showing direction badge, name, scope badge, and pattern preview with drag-and-drop reordering and inline toggles.
-   - Click **Edit** to open the Regex Editor modal with direction (`request`, `response`, `both`), scope (`all`, `original`, `custom`, `targets`), target entry chips (`original_system`, `original`, `original_user`, `original_assistant`, `custom_system`, `block:<id>`, `response_text`, `response_thinking`), flags (`g`/`i`/`m`/`s`/`u`), Find & Replace on replacement text, and a **Live Regex Tester**.
-   - Supports both non-streaming (`onResponse`) and streaming SSE (`onEvent`) responses while tracking the winning fallback provider.
-
-5. **Performance & Backwards Compatibility**
-   - WeakMap-cached preset normalization & pre-compiled `RegExp`/wildcard matchers in the middleware.
-   - Compact DOM list rendering (`DocumentFragment`), debounced dirty/preview updates, and live 64 KB Magpie options size indicator.
-   - 100% backwards compatible with official flat `system-prompt` options and legacy `rules: [...]` configs.
-
-## Installation
-
-Install directly in magpie from **Plugins › Discover** (search `magpie-prompt`, `Prompt Studio`, or `提示词工作室`), or via CLI:
+在 Magpie 的 **插件 › 发现** 中直接搜索 `magpie-prompt`、`Prompt Studio` 或 `提示词工作室` 一键安装，或通过命令行安装：
 
 ```bash
-# Install from GitHub
+# 从 GitHub 仓库安装
 magpie plugin add https://github.com/foamcold/magpie-prompt
 
-# Or install from a local folder
+# 或从本地目录安装
 magpie plugin add /path/to/magpie-prompt
 ```
 
-## Configuration Example (Preset Format)
+## 配置示例（预设格式）
 
 ```json
 {
@@ -64,22 +58,22 @@ magpie plugin add /path/to/magpie-prompt
   "presets": [
     {
       "id": "coding",
-      "name": "Coding Assistant",
+      "name": "代码开发预设",
       "scope_mode": "custom",
       "providers": ["my-relay"],
       "agents": ["claude", "pi"],
       "advanced": true,
       "blocks": [
         { "id": "orig-sys", "role": "original_system", "enabled": true },
-        { "id": "blk-sys", "role": "system", "name": "Style Rules", "content": "Be concise and accurate.", "enabled": true },
-        { "id": "blk-u1", "role": "user", "name": "Handshake", "content": "Confirm you understand.", "enabled": true },
-        { "id": "blk-a1", "role": "assistant", "name": "Ack", "content": "Understood.", "enabled": true },
+        { "id": "blk-sys", "role": "system", "name": "回答规范", "content": "请使用简洁准确的中文回答。", "enabled": true },
+        { "id": "blk-u1", "role": "user", "name": "用户确认", "content": "请确认你已完全理解以上指令。", "enabled": true },
+        { "id": "blk-a1", "role": "assistant", "name": "助手确认", "content": "明白，我已完全理解并将严格按照指令执行。", "enabled": true },
         { "id": "orig-msg", "role": "original", "enabled": true }
       ],
       "regexes": [
         {
           "id": "rx-1",
-          "name": "Redact API keys",
+          "name": "脱敏用户密钥",
           "enabled": true,
           "pattern": "sk-[A-Za-z0-9]{16,}",
           "flags": "g",
@@ -94,21 +88,21 @@ magpie plugin add /path/to/magpie-prompt
 }
 ```
 
-## Protocol Mapping
+## 四大协议映射行为
 
-| Protocol | System Prompt Area | Conversation Area | Notes |
+| 协议 | 系统提示词区 | 对话消息区 | 特殊处理说明 |
 | --- | --- | --- | --- |
-| **OpenAI Chat** | Leading `system` / `developer` messages | Remaining `messages` | Preserves original `developer` roles & array `content`; mid-conversation `system` blocks stay in place in Advanced Mode |
-| **Anthropic** | Top-level `system` | `messages` | Preserves existing `system` arrays & `cache_control`; all enabled `system` blocks combine in relative order |
-| **OpenAI Responses** | Top-level `instructions` | `input` | Leading `system` blocks merge into `instructions`; mid-conversation `system` blocks stay in `input`; string `input` auto-wraps to array |
-| **Google Gemini** | `systemInstruction` / `system_instruction` | `contents` | Preserves original key casing & `parts`; `assistant` blocks map to `{ role: "model", parts: [{ text }] }` |
+| **OpenAI Chat** | 开头连续 `system`/`developer` 消息 | 其余 `messages` | 保留原 `developer` 角色与数组 `content`；高级模式下 `system` 块支持原位插在任意位置 |
+| **Anthropic** | 顶层 `system` | `messages` | 保留原有 `system` 数组与 `cache_control`；所有启用的 `system` 块按相对顺序汇总到顶层 `system` |
+| **OpenAI Responses** | 顶层 `instructions` | `input` | 头部 `system` 合并进 `instructions`，对话后 `system` 原位放入 `input`；字符串 `input` 自动包装为数组 |
+| **Google Gemini** | `systemInstruction` / `system_instruction` | `contents` | 保留原键名与 `parts`；`assistant` 块自动映射为 `{ role: "model", parts: [{ text }] }` |
 
-## Running Tests
+## 运行测试
 
 ```bash
 npm test
 ```
 
-## License
+## 许可证
 
 [MIT](LICENSE)

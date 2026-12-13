@@ -1,6 +1,6 @@
 {
   "name": "magpie-prompt",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Enhanced prompt orchestration & regex rewriting gateway middleware for magpie: filter by provider ID, model, or agent; inject, append, prepend, or replace system prompts; arrange arbitrary system/user/assistant/original blocks in Advanced Mode; and apply regex find-and-replace across outgoing requests, incoming responses, custom prompts, original messages, or specific entries.",
   "type": "module",
   "files": [
@@ -10,7 +10,7 @@
     "page/*.js",
     "page/*.svg",
     "README.md",
-    "README.zh-CN.md"
+    "README.en.md"
   ],
   "scripts": {
     "test": "node --test tests/*.test.mjs"
