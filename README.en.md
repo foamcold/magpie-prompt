@@ -112,6 +112,7 @@ npm test
 
 - Built upon the foundation and configuration compatibility of the official [Magpie](https://usemagpie.ai) community plugin `@magpie-community/middleware-system-prompt`.
 - Thanks to the Magpie team and community contributors for the gateway and plugin ecosystem.
+- Thanks to the [LINUX DO](https://linux.do) community for discussions and support.
 
 ## License
 
