@@ -2,7 +2,7 @@
 
 [简体中文](README.md) | **English**
 
-A preset-based prompt orchestration and bidirectional regex rewriting gateway middleware for [Magpie](https://usemagpie.ai), built on top of the official `@magpie-community/middleware-system-prompt`. Includes a zero-dependency visual configuration UI with bilingual (Chinese / English) support across **Anthropic**, **OpenAI Chat**, **OpenAI Responses**, and **Google Gemini** protocols.
+A visual **Prompt Studio** gateway middleware for [Magpie](https://usemagpie.ai). Built around a preset-based architecture, it supports targeted provider/model/agent filtering, multi-role message orchestration, and bidirectional fine-grained regex rewriting—complete with a zero-dependency bilingual (Chinese / English) configuration UI across **Anthropic**, **OpenAI Chat**, **OpenAI Responses**, and **Google Gemini** protocols.
 
 ## Screenshot
 
@@ -107,6 +107,11 @@ magpie plugin add /path/to/magpie-prompt
 ```bash
 npm test
 ```
+
+## Acknowledgements
+
+- Built upon the foundation and configuration compatibility of the official [Magpie](https://usemagpie.ai) community plugin `@magpie-community/middleware-system-prompt`.
+- Thanks to the Magpie team and community contributors for the gateway and plugin ecosystem.
 
 ## License
 
